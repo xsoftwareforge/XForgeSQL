@@ -1,6 +1,7 @@
 package com.xsoftwareforge.xforgesql.trigger;
 
 import com.xsoftwareforge.xforgesql.ConnectionManager;
+import com.xsoftwareforge.xforgesql.syntax.MySQLTableSyntax;
 
 public class TriggerBuilder {
 
@@ -45,10 +46,22 @@ public class TriggerBuilder {
 		return this;		
 	}
 	
-	public void build() {				
-		new Trigger(name).delete();		
-		String query = "CREATE TRIGGER `" + name + "` " + triggerTime.getSyntax() + " " + triggerEvent.getSyntax() + " ON `" + table + "` FOR EACH ROW BEGIN " + forEachRow + " END;";
-		ConnectionManager.insertStatement(query);		
+	public void build() {
+		new Trigger(name).delete();
+		ConnectionManager.insertStatement(buildQuery());
+	}
+
+	/**
+	 * Builds the {@code CREATE TRIGGER} statement without executing it. The trigger
+	 * and table names are backtick-quoted via
+	 * {@link MySQLTableSyntax#quoteIdentifier(String)}.
+	 *
+	 * @return the {@code CREATE TRIGGER} statement
+	 */
+	String buildQuery() {
+		return "CREATE TRIGGER " + MySQLTableSyntax.quoteIdentifier(name) + " " + triggerTime.getSyntax() + " "
+				+ triggerEvent.getSyntax() + " ON " + MySQLTableSyntax.quoteIdentifier(table) + " FOR EACH ROW BEGIN "
+				+ forEachRow + " END;";
 	}
 	
 }

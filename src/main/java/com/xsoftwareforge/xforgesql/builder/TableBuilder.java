@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import com.xsoftwareforge.xforgesql.ConnectionManager;
 import com.xsoftwareforge.xforgesql.ConventionFormatter;
 import com.xsoftwareforge.xforgesql.serializer.ClassSerializer;
+import com.xsoftwareforge.xforgesql.syntax.MySQLTableSyntax;
 import com.xsoftwareforge.xforgesql.table.MySQLField;
 import com.xsoftwareforge.xforgesql.utils.ConfigValues;
 
@@ -254,8 +255,19 @@ public class TableBuilder implements Cloneable {
 	 * @param relative Whether the table is build relativly to the database the query is executed on
 	 */
 	public void build(boolean relative) {
-		
-		String query = "CREATE TABLE IF NOT EXISTS " + (relative ? "`" + getTableName() + "`" : getTarget()) + " (";
+		ConnectionManager.insertStatement(buildQuery(relative));
+	}
+
+	/**
+	 * Builds the {@code CREATE TABLE} statement without executing it. Identifiers
+	 * are backtick-quoted via {@link MySQLTableSyntax#quoteIdentifier(String)}.
+	 *
+	 * @param relative Whether the table is built relative to the connection's database
+	 * @return the {@code CREATE TABLE} statement
+	 */
+	String buildQuery(boolean relative) {
+
+		String query = "CREATE TABLE IF NOT EXISTS " + (relative ? MySQLTableSyntax.quoteIdentifier(getTableName()) : getTarget()) + " (";
 		
 		for(int i = 0; i < fields.size(); i++) {
 			
@@ -264,7 +276,7 @@ public class TableBuilder implements Cloneable {
 			if(i != 0)
 				query += ", ";
 			
-                        query += "`" + field.getFieldName() + "` " + field.getType();
+                        query += MySQLTableSyntax.quoteIdentifier(field.getFieldName()) + " " + field.getType();
                         if (supportsLength(field)) {
                                 query += "(" + field.getLength() + ")";
                         }
@@ -308,7 +320,7 @@ public class TableBuilder implements Cloneable {
 				String keys = "";
 				
 				for(int i = 0; i < key.getColumns().length; i++)
-					keys += i == 0 ? "`" + key.getColumns()[i] + "`" : ", `" + key.getColumns()[i] + "`";
+					keys += (i == 0 ? "" : ", ") + MySQLTableSyntax.quoteIdentifier(key.getColumns()[i]);
 				
 				//System.out.println("\n#######################\nKeys = " + keys + "\n#######################");
 				
@@ -317,7 +329,7 @@ public class TableBuilder implements Cloneable {
 					query += ", PRIMARY KEY (" + keys + ")";
 					break;
 				case UNIQUE:
-					query += ", UNIQUE KEY `" + key.getKeyName() + "` (" + keys + ")";
+					query += ", UNIQUE KEY " + MySQLTableSyntax.quoteIdentifier(key.getKeyName()) + " (" + keys + ")";
 					break;
 				default:
 					break;
@@ -341,23 +353,22 @@ public class TableBuilder implements Cloneable {
 				String targetC = "";
 				
 				for(int ii = 0; ii < key.getTargetColumns().length; ii++)
-					targetC += ii == 0 ? "`" + key.getTargetColumns()[ii] + "`" : ", `" + key.getTargetColumns()[ii] + "`";
-				
-				String referenceC = "";				
-				
+					targetC += (ii == 0 ? "" : ", ") + MySQLTableSyntax.quoteIdentifier(key.getTargetColumns()[ii]);
+
+				String referenceC = "";
+
 				for(int ii = 0; ii < key.getReferenceColumns().length; ii++)
-					referenceC += ii == 0 ? "`" + key.getReferenceColumns()[ii] + "`" : ", `" + key.getReferenceColumns()[ii] + "`";
-				
-				query += "CONSTRAINT `" + key.getKeyName() + "` FOREIGN KEY (" + targetC + ") REFERENCES `" + key.getRefrenceTable() + "` (" + referenceC + ") ON DELETE " + key.getOnDelete().getAction() + " ON UPDATE " + key.getOnUpdate().getAction();
+					referenceC += (ii == 0 ? "" : ", ") + MySQLTableSyntax.quoteIdentifier(key.getReferenceColumns()[ii]);
+
+				query += "CONSTRAINT " + MySQLTableSyntax.quoteIdentifier(key.getKeyName()) + " FOREIGN KEY (" + targetC + ") REFERENCES " + MySQLTableSyntax.quoteIdentifier(key.getRefrenceTable()) + " (" + referenceC + ") ON DELETE " + key.getOnDelete().getAction() + " ON UPDATE " + key.getOnUpdate().getAction();
 				
 			}
 			
 		}
 		
 		query += ") ENGINE=InnoDB";
-		
-		ConnectionManager.insertStatement(query);
 
+		return query;
 	}
 
 	private boolean supportsLength(MySQLField field) {
@@ -378,7 +389,7 @@ public class TableBuilder implements Cloneable {
 	 * @return {@link String} The table builder's target
 	 */
 	public String getTarget() {
-		return "`" + database + "`.`" + tableName + "`";
+		return MySQLTableSyntax.quoteIdentifier(database) + "." + MySQLTableSyntax.quoteIdentifier(tableName);
 	}
 	
 	/**

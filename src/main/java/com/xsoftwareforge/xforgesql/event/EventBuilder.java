@@ -75,17 +75,23 @@ public class EventBuilder {
 	 * Builds the event
 	 */
 	public void build() {
-		
-		String query = "CREATE EVENT IF NOT EXISTS `" + name + "`"
-				+ " ON SCHEDULE " + schedule.getScheduleString() 
-				+ " ON COMPLETION" + (preserve ? "" : " NOT") 
+		ConnectionManager.insertStatement(buildQuery());
+	}
+
+	/**
+	 * Builds the {@code CREATE EVENT} statement without executing it. The event name
+	 * is backtick-quoted via {@link MySQLTableSyntax#quoteIdentifier(String)}.
+	 *
+	 * @return the {@code CREATE EVENT} statement
+	 */
+	String buildQuery() {
+		return "CREATE EVENT IF NOT EXISTS " + MySQLTableSyntax.quoteIdentifier(name)
+				+ " ON SCHEDULE " + schedule.getScheduleString()
+				+ " ON COMPLETION" + (preserve ? "" : " NOT")
 				+ " PRESERVE " + (enabled ? "ENABLE" : "DISABLE")
 				+ " DO BEGIN "
 				+ task
 				+ " END";
-		
-		ConnectionManager.insertStatement(query);
-		
 	}
 	
 }
