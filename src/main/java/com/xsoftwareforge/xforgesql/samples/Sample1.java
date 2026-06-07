@@ -40,7 +40,7 @@ public class Sample1 {
 	static String tablePrefix = "smpl";
 	
 	/*
-	 * A SpiderMySQLTable to get easier access for later usages  
+	 * A XForgeSQLTable to get easier access for later usages  
 	 */
 	static MySQLTable personTable = new MySQLTable(tablePrefix + "person");
 	
@@ -48,7 +48,7 @@ public class Sample1 {
 	
 	public static void main(String[] args) {
 		/*
-		 * First we need to add a main connection to SpiderMySQL
+		 * First we need to add a main connection to XForgeSQL
 		 * We are using the ConnectionManager to do it.
 		 */
 		ConnectionManager.addConnection(hostname, port, database, username, password);
@@ -112,7 +112,7 @@ public class Sample1 {
 	 */
 	static void createPersonTable(){
 		/*
-		 * First we need to get the SpiderMySQLTable which we are created on the top
+		 * First we need to get the XForgeSQLTable which we are created on the top
 		 * and then we can get access to the builder.
 		 */
 		Sample1.personTable.builder()
@@ -163,8 +163,8 @@ public class Sample1 {
 		/*
 		 * Now we can create the query
 		 * Follow this syntax: columnName:columnValue;
-		 * In SpiderMySQLVersion you need to check if the last record doesn't has a semicolon at the end
-		 * Otherwise the SpiderMySQLTableSyntax will return an exception
+		 * In XForgeSQLVersion you need to check if the last record doesn't has a semicolon at the end
+		 * Otherwise the XForgeSQLTableSyntax will return an exception
 		 */
 		query += "forename:" + forename + ";";
 		query += "surname:" + surname + ";";
@@ -184,7 +184,7 @@ public class Sample1 {
 		query += "year:" + splittedBirthday[2] + ";";
 		
 		/*
-		 * After we have created the query, we can call the SpiderMySQL Table to insert this record
+		 * After we have created the query, we can call the XForgeSQL Table to insert this record
 		 * and to run the insertUpdate we need to call sync or async method
 		 */
 		Sample1.personTable.insertUpdate(query).sync();
@@ -198,13 +198,13 @@ public class Sample1 {
 	
 	static void printAllPersons(){
 		/*
-		 * First, we need to get the SpiderMySQL Table
+		 * First, we need to get the XForgeSQL Table
 		 */
 		MySQLTable table = Sample1.personTable;
 		
 		/*
-		 * Second, we need to get the SpiderMySQL RecordResult
-		 * To get this, we need to call the get() method from the SpiderMySQLTable
+		 * Second, we need to get the XForgeSQL RecordResult
+		 * To get this, we need to call the get() method from the XForgeSQLTable
 		 * And then we call the sync() method to get the RecordResult
 		 */
 		RecordResult result = table.get().sync();
@@ -238,13 +238,13 @@ public class Sample1 {
 	
 	static void printAllPersonsWithGivenSurname(String surname){
 		/*
-		 * First, we need to get the SpiderMySQL Table
+		 * First, we need to get the XForgeSQL Table
 		 */
 		MySQLTable table = Sample1.personTable;
 		
 		/*
-		 * Second, we need to get the SpiderMySQL RecordResult
-		 * To get this, we need to call the get() method from the SpiderMySQLTable
+		 * Second, we need to get the XForgeSQL RecordResult
+		 * To get this, we need to call the get() method from the XForgeSQLTable
 		 * But this time, we call the get() method with a parameter.
 		 * The parameter is column:value
 		 * 

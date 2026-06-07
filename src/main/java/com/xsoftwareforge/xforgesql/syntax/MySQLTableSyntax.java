@@ -29,7 +29,7 @@ public class MySQLTableSyntax {
 
   private String tableName;
   private String database;
-  private static final String NULL_SENTINEL = "__SPIDERSQL_NULL__";
+  private static final String NULL_SENTINEL = "__XFORGESQL_NULL__";
 
 	public MySQLTableSyntax(String tableName) {
 		this(tableName, null);

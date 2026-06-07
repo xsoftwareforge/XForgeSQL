@@ -28,7 +28,7 @@ public final class ConnectionManager {
         }               
     };
     
-    private static Logger logger = LogManager.getLogger("SpiderMySQL");
+    private static Logger logger = LogManager.getLogger("XForgeSQL");
     
 	public static Logger getLogger() {
 		return logger;

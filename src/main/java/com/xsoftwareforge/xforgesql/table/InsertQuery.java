@@ -320,7 +320,7 @@ public class InsertQuery {
             return;
         }
         pendingWorker = Executors.newSingleThreadScheduledExecutor(r -> {
-            final Thread thread = new Thread(r, "spidersql-pending-write-retry");
+            final Thread thread = new Thread(r, "xforgesql-pending-write-retry");
             thread.setDaemon(true);
             return thread;
         });
