@@ -202,7 +202,7 @@ public class MySQLTableSyntax {
 	}
 
 	public String getTarget() {
-		return (database != null ? "" + database + "." : "") + "" + tableName + "";
+		return (database != null ? quoteIdentifier(database) + "." : "") + quoteIdentifier(tableName);
 	}
 
 	public String getDatabase() {
@@ -225,13 +225,14 @@ public class MySQLTableSyntax {
 	}
 
 	public String changeColumn(String field, MySQLField newField) {
-		String query = "ALTER TABLE " + getTarget() + " CHANGE COLUMN " + field + " " + newField.getFieldName()
-				+ " " + newField.getType() + (newField.getLength() != 0 ? "(" + newField.getLength() + ")" : "");
+		String query = "ALTER TABLE " + getTarget() + " CHANGE COLUMN " + quoteIdentifier(field) + " "
+				+ quoteIdentifier(newField.getFieldName()) + " " + newField.getType()
+				+ (newField.getLength() != 0 ? "(" + newField.getLength() + ")" : "");
 		return query;
 	}
 
 	public String setColumnDefault(String field, Object newDefault) {
-		String query = "ALTER TABLE " + getTarget() + " ALTER COLUMN " + field + "";
+		String query = "ALTER TABLE " + getTarget() + " ALTER COLUMN " + quoteIdentifier(field);
 
 		if (newDefault == null)
 			query += " DROP DEFAULT";
@@ -256,8 +257,8 @@ public class MySQLTableSyntax {
 	}
 
 	public String changeColumnType(MySQLField field) {
-		String query = "ALTER TABLE " + getTarget() + " MODIFY COLUMN " + field.getFieldName() + " " + field.getType()
-				+ (field.getLength() != 0 ? "(" + field.getLength() + ")" : "");
+		String query = "ALTER TABLE " + getTarget() + " MODIFY COLUMN " + quoteIdentifier(field.getFieldName()) + " "
+				+ field.getType() + (field.getLength() != 0 ? "(" + field.getLength() + ")" : "");
 
 		if (field.isAutoIncrement())
 			query += " AUTO_INCREMENT";
@@ -266,8 +267,8 @@ public class MySQLTableSyntax {
 	}
 
 	public String addField(MySQLField field) {
-		String query = "ALTER TABLE " + getTarget() + " ADD COLUMN " + field.getFieldName() + " " + field.getType()
-				+ (field.getLength() != 0 ? "(" + field.getLength() + ")" : "");
+		String query = "ALTER TABLE " + getTarget() + " ADD COLUMN " + quoteIdentifier(field.getFieldName()) + " "
+				+ field.getType() + (field.getLength() != 0 ? "(" + field.getLength() + ")" : "");
 
 		if (field.allowNull())
 			query += " NOT NULL";
@@ -295,7 +296,7 @@ public class MySQLTableSyntax {
 	}
 
 	public String dropColumn(String field) {
-		String query = "ALTER TABLE " + getTarget() + " DROP COLUMN " + field + "";
+		String query = "ALTER TABLE " + getTarget() + " DROP COLUMN " + quoteIdentifier(field);
 		return query;
 	}
 
@@ -305,12 +306,12 @@ public class MySQLTableSyntax {
 	}
 
 	public String dropKey(String key) {
-		String query = "ALTER TABLE " + getTarget() + " DROP KEY " + key + "";
+		String query = "ALTER TABLE " + getTarget() + " DROP KEY " + quoteIdentifier(key);
 		return query;
 	}
 
 	public String dropForeignKey(String foreignKey) {
-		String query = "ALTER TABLE " + getTarget() + " DROP FOREIGN KEY " + foreignKey + "";
+		String query = "ALTER TABLE " + getTarget() + " DROP FOREIGN KEY " + quoteIdentifier(foreignKey);
 		return query;
 	}
 
@@ -320,14 +321,14 @@ public class MySQLTableSyntax {
 		String keys = "";
 
 		for (int i = 0; i < key.getColumns().length; i++)
-			keys += i == 0 ? "" + key.getColumns()[i] + "" : ", " + key.getColumns()[i] + "";
+			keys += i == 0 ? quoteIdentifier(key.getColumns()[i]) : ", " + quoteIdentifier(key.getColumns()[i]);
 
 		switch (key.getKeyType()) {
 		case PRIMARY:
 			query += "PRIMARY KEY (" + keys + ")";
 			break;
 		case UNIQUE:
-			query += "UNIQUE KEY " + key.getKeyName() + " (" + keys + ")";
+			query += "UNIQUE KEY " + quoteIdentifier(key.getKeyName()) + " (" + keys + ")";
 			break;
 		default:
 			break;
@@ -342,17 +343,18 @@ public class MySQLTableSyntax {
 		String targetC = "";
 
 		for (int ii = 0; ii < key.getTargetColumns().length; ii++)
-			targetC += ii == 0 ? "" + key.getTargetColumns()[ii] + "" : ", " + key.getTargetColumns()[ii] + "";
+			targetC += ii == 0 ? quoteIdentifier(key.getTargetColumns()[ii])
+					: ", " + quoteIdentifier(key.getTargetColumns()[ii]);
 
 		String referenceC = "";
 
 		for (int ii = 0; ii < key.getReferenceColumns().length; ii++)
-			referenceC += ii == 0 ? "" + key.getReferenceColumns()[ii] + ""
-					: ", " + key.getReferenceColumns()[ii] + "";
+			referenceC += ii == 0 ? quoteIdentifier(key.getReferenceColumns()[ii])
+					: ", " + quoteIdentifier(key.getReferenceColumns()[ii]);
 
-		query += "CONSTRAINT " + key.getKeyName() + " FOREIGN KEY (" + targetC + ") REFERENCES "
-				+ key.getRefrenceTable() + " (" + referenceC + ") ON DELETE " + key.getOnDelete().getAction()
-				+ " ON UPDATE " + key.getOnUpdate().getAction();
+		query += "CONSTRAINT " + quoteIdentifier(key.getKeyName()) + " FOREIGN KEY (" + targetC + ") REFERENCES "
+				+ quoteIdentifier(key.getRefrenceTable()) + " (" + referenceC + ") ON DELETE "
+				+ key.getOnDelete().getAction() + " ON UPDATE " + key.getOnUpdate().getAction();
 
 		return query;
 	}
@@ -379,6 +381,13 @@ public class MySQLTableSyntax {
 		return raw.matches("^[^;:]+:[^;]+(;[^;:]+:[^;]+)*");
 	}
 
+	/**
+	 * Extracts the key (column) part of each {@code key:value} entry. Keys are
+	 * <strong>not</strong> backtick-quoted here, because this position also carries
+	 * expressions, JSON {@code col>field} sub-keys and {@code OLD./NEW.} references
+	 * in the DSL. Do not pass untrusted input as a column name here; use the
+	 * structured API on {@link MySQLTable} for user-influenced identifiers.
+	 */
 	public static String getEscapedKeys(String raw, String connector) {
 		return Stream.of(raw.split(";")).map(entry -> "" + entry.split(":", 2)[0].split(">")[0] + "")
 				.collect(Collectors.joining(connector));
@@ -586,15 +595,15 @@ public class MySQLTableSyntax {
 	        throw new IllegalArgumentException("Invalid trigger timing or event");
 	    }
 
-	    String query = "CREATE TRIGGER " + triggerName + " "
-	                 + triggerTiming + " " + triggerEvent + " ON " + tableName + " "
+	    String query = "CREATE TRIGGER " + quoteIdentifier(triggerName) + " "
+	                 + triggerTiming + " " + triggerEvent + " ON " + getTarget() + " "
 	                 + "FOR EACH ROW " + triggerBody;
 
 	    return query;
 	}
 	
 	public String dropTrigger(String triggerName) {
-	    String query = "DROP TRIGGER IF EXISTS " + triggerName + "";
+	    String query = "DROP TRIGGER IF EXISTS " + quoteIdentifier(triggerName);
 	    return query;
 	}
 	
@@ -603,10 +612,10 @@ public class MySQLTableSyntax {
 	        throw new IllegalArgumentException("You must provide at least one column for the index");
 	    }
 
-	    String columnList = String.join(", ", columns);
+	    String columnList = Stream.of(columns).map(MySQLTableSyntax::quoteIdentifier).collect(Collectors.joining(", "));
 	    String uniquePrefix = unique ? "UNIQUE " : "";
 
-	    String query = "CREATE " + uniquePrefix + "INDEX " + indexName + " ON " + getTarget() 
+	    String query = "CREATE " + uniquePrefix + "INDEX " + quoteIdentifier(indexName) + " ON " + getTarget()
 	                 + " (" + columnList + ")";
 	    return query;
 	}
@@ -617,7 +626,7 @@ public class MySQLTableSyntax {
 	        throw new IllegalArgumentException("Index name must not be empty");
 	    }
 
-	    String query = "ALTER TABLE " + getTarget() + " DROP INDEX " + indexName + "";
+	    String query = "ALTER TABLE " + getTarget() + " DROP INDEX " + quoteIdentifier(indexName);
 	    return query;
 	}
 }
