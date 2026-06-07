@@ -197,7 +197,7 @@ public class MySQLObjectProvider<N> {
 		ProvidedObject<N> ret = this.objects.stream().filter(obj -> {
 			
 			for (int i = 0; i < identifier.length; i++) {
-				if (this.getField(this.identifierFields[i], obj.getSilent()) != identifier[i]) {
+				if (!Objects.equals(this.getField(this.identifierFields[i], obj.getSilent()), identifier[i])) {
 					return false;
 				}
 			}
