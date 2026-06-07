@@ -111,7 +111,7 @@ public final class ConnectionManager {
 			Connection conn = mainConnection.getConnection();
 			ps = conn.prepareStatement(query);
 			for (int i = 0; i < values.length; i++) {
-				ps.setObject(i + 1, values[i].equals("null") ? null : values[i]);
+				ps.setObject(i + 1, values[i]);
 			}
 			ps.executeUpdate();
 			ps.close();		
@@ -121,7 +121,7 @@ public final class ConnectionManager {
 				Connection backup = source.getConnection();
 				ps = backup.prepareStatement(query);
 				for (int i = 0; i < values.length; i++) {
-					ps.setObject(i + 1, values[i].equals("null") ? null : values[i]);
+					ps.setObject(i + 1, values[i]);
 				}
 				ps.executeUpdate();
 				ps.close();
@@ -201,7 +201,7 @@ public final class ConnectionManager {
 			conn = mainConnection.getConnection();
 			ps = conn.prepareStatement(query, ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
 			for (int i = 0; i < values.length; i++) {
-				ps.setObject(i + 1, values[i].equals("null") ? null : values[i]);
+				ps.setObject(i + 1, values[i]);
 			}
 			rs = ps.executeQuery();
 			return rs;
