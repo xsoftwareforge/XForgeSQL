@@ -1,6 +1,5 @@
 package com.xsoftwareforge.xforgesql.table;
 
-import java.sql.ResultSet;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -33,15 +32,15 @@ public class ResultQuery {
 	}
 	
 	public RecordResult sync() {
-		 String result = Arrays.stream(values)
-                 .map(Object::toString) // Wandelt jedes Objekt in einen String um
-                 .collect(Collectors.joining(", ")); // Fügt alle Strings zusammen, getrennt durch Komma
 			if (debug) {
+				String result = Arrays.stream(values)
+						.map(Object::toString) // Wandelt jedes Objekt in einen String um
+						.collect(Collectors.joining(", ")); // Fügt alle Strings zusammen, getrennt durch Komma
 				System.out.println("Executing query: " + query + " with values: " + result);
 			}
-		ResultSet rs = ConnectionManager.resultStatement(query, values);
-		this.success = rs != null;
-		
+		RecordResult record = ConnectionManager.executeQuery(query, values, RecordResult::new);
+		this.success = record != null;
+
 		if (this.success) {
 		    if (onSuccess != null) {
 			    onSuccess.run();
@@ -51,9 +50,9 @@ public class ResultQuery {
 		    	onFailure.run();
 		    }
 		    throw new QueryNotExecutedException("Query did not return a ResultSet: " + query);
-		}   
-		
-		return new RecordResult(rs);
+		}
+
+		return record;
 	}
 	
 	public void async(Consumer<RecordResult> consumer) {

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -143,14 +144,50 @@ public final class ConnectionManager {
 	}
 	
 	/**
+	 * Executes a read query and maps the {@link ResultSet} via the given mapper.
+	 * The connection, statement and result set are opened and closed within this
+	 * method (try-with-resources), so callers never leak JDBC resources and no
+	 * background watcher thread is required.
+	 *
+	 * @param query  The query to execute
+	 * @param values Values for the {@link PreparedStatement}
+	 * @param mapper Maps the open {@link ResultSet} to the desired result; it is
+	 *               invoked while the result set is still open
+	 * @return the mapped result, or {@code null} if the query failed
+	 */
+	public static <T> T executeQuery(String query, Object[] values, Function<ResultSet, T> mapper) {
+		if (ConfigValues.LOG_QUERY) {
+			System.out.println(query);
+		}
+		try (Connection conn = mainConnection.getConnection();
+				PreparedStatement ps = conn.prepareStatement(query, ResultSet.TYPE_SCROLL_INSENSITIVE,
+						ResultSet.CONCUR_READ_ONLY)) {
+			for (int i = 0; i < values.length; i++) {
+				ps.setObject(i + 1, values[i]);
+			}
+			try (ResultSet rs = ps.executeQuery()) {
+				return mapper.apply(rs);
+			}
+		} catch (SQLException e) {
+			handleException(e, true);
+			return null;
+		}
+	}
+
+	/**
 	 * Executes a query and returns a {@link ResultSet}.
 	 * Depending on the configuration the query is logged.
-	 *    
+	 *
 	 * @param query The query to execute
 	 * @param values Values for {@link PreparedStatement}
-	 * 
+	 *
 	 * @return {@link ResultSet} The {@link ResultSet} of the executed query
+	 * @deprecated Returns an open {@link ResultSet} whose backing connection must
+	 *             be reclaimed by a polling watcher thread. Prefer
+	 *             {@link #executeQuery(String, Object[], Function)}, which manages
+	 *             the JDBC lifecycle itself.
 	 */
+	@Deprecated
 	public static ResultSet resultStatement(String query, Object... values) {
 		if (ConfigValues.LOG_QUERY) {
 			System.out.println(query);
@@ -190,7 +227,11 @@ public final class ConnectionManager {
 	/**
 	 * @param connection {@link Connection} The connection the thread should close
 	 * @param rs {@link ResultSet} The result set the thread should wait on to be closed
+	 * @deprecated Backs the deprecated {@link #resultStatement(String, Object...)} only.
+	 *             The polling watcher is no longer used by the library's own read path
+	 *             (see {@link #executeQuery(String, Object[], Function)}).
 	 */
+	@Deprecated
 	public static void addToConnectionWatcherPool(Connection connection, ResultSet rs) {
 		if (connection == null || rs == null) {
 			return;
