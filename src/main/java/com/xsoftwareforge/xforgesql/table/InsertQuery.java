@@ -15,10 +15,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.xsoftwareforge.xforgesql.ConnectionManager;
+import com.xsoftwareforge.xforgesql.utils.ConfigValues;
 
 public class InsertQuery {
 
-    private static final String PLUGIN_PACKAGE_PREFIX = "com.spacewar.";
     static final int MYSQL_DUPLICATE_KEY_NAME_ERROR_CODE = 1061;
     static final int MAX_WRITE_ATTEMPTS = 3;
     private static final long RETRY_BACKOFF_MILLIS = 250L;
@@ -86,11 +86,15 @@ public class InsertQuery {
         if (origin == null) {
             return null;
         }
-        final String className = origin.getClassName();
-        if (!className.startsWith(PLUGIN_PACKAGE_PREFIX)) {
+        final String prefix = ConfigValues.CALLER_PACKAGE_HINT_PREFIX;
+        if (prefix == null || prefix.isEmpty()) {
             return null;
         }
-        final String remainder = className.substring(PLUGIN_PACKAGE_PREFIX.length());
+        final String className = origin.getClassName();
+        if (!className.startsWith(prefix)) {
+            return null;
+        }
+        final String remainder = className.substring(prefix.length());
         final int dot = remainder.indexOf('.');
         if (dot <= 0) {
             return null;
