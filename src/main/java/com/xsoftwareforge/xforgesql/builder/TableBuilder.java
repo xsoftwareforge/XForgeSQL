@@ -180,8 +180,13 @@ public class TableBuilder implements Cloneable {
 				
 			}
 			
-			ColumnType type = ColumnType.getType(field.getType());		
-			
+			ColumnType type = ColumnType.getType(field.getType());
+
+			// getType returns null for unsupported, non-Serializable types; skip
+			// such fields instead of NPEing on type.getDefaultLength() below.
+			if (type == null)
+				continue;
+
 			MySQLField mField = new MySQLField(adjust ? ConventionFormatter.getMySQLName(field.getName()) : field.getName(), type);
 
 			mField.setLength(type.getDefaultLength());

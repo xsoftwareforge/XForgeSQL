@@ -15,7 +15,7 @@ public class ProviderThread extends Thread {
 			try {
 				Thread.sleep(1000);
 			} catch (InterruptedException e) {
-				ConnectionManager.handleException(e, false);;
+				ConnectionManager.handleException(e, false);
 			}
 			
 			MySQLObjectProvider.all().forEach(provider -> {

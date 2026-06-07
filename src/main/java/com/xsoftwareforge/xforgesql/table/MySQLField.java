@@ -147,25 +147,8 @@ public class MySQLField implements Cloneable {
 	
 	@Override
 	public String toString() {
-
-		Object defValue = null;
-		
-		if(defaultValue != null) {
-			
-			try {
-				
-				defValue = defaultValue;
-				
-			} catch(Exception e) {
-				
-				defValue = "'" + defaultValue.toString() + "'";
-				
-			}
-		
-		}
-		
-		return fieldName + " " + type + (length != 0 ? "(" + length + ") " : " ") + (!allowNull ? "NOT " : "") + "NULL" + (defaultValue != null ? " DEFAULT " + defValue : "");
-		
+		return fieldName + " " + type + (length != 0 ? "(" + length + ") " : " ") + (!allowNull ? "NOT " : "") + "NULL"
+				+ (defaultValue != null ? " DEFAULT " + defaultValue : "");
 	}
 	
 }
