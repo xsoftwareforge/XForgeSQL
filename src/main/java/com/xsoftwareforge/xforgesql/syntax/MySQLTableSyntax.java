@@ -367,6 +367,29 @@ public class MySQLTableSyntax {
         return value.toString();
     }
 
+    /**
+     * Normalizes a single raw DSL value before it is bound to a
+     * {@link java.sql.PreparedStatement} parameter. Converts the null sentinel to
+     * {@code null} and the boolean literals {@code true}/{@code false} (as produced
+     * by object serialization) to {@code "1"}/{@code "0"}.
+     * <p>
+     * Uses exact-string matching on purpose: the previous implementation ran a blind
+     * {@code String.replace("true","1")} over the whole joined value string, which
+     * corrupted any value merely <em>containing</em> "true"/"false" (e.g. "construe").
+     */
+    private static Object normalizeValue(String value) {
+        if (NULL_SENTINEL.equals(value)) {
+            return null;
+        }
+        if ("true".equals(value)) {
+            return "1";
+        }
+        if ("false".equals(value)) {
+            return "0";
+        }
+        return value;
+    }
+
 	@SuppressWarnings("unchecked")
 	public static Object[] getEscapedValues(String raw) {
 		HashMap<String, JSONObject> jsons = new HashMap<String, JSONObject>();
@@ -394,11 +417,10 @@ public class MySQLTableSyntax {
 			builder.append(
 					" " + jsons.values().stream().map(json -> json.toJSONString()).collect(Collectors.joining(";")));
 
-		String[] rawValues = builder.toString().replace("true", "1").replace("false", "0").split(";");
+		String[] rawValues = builder.toString().split(";");
 		Object[] values = new Object[rawValues.length];
 		for (int i = 0; i < rawValues.length; i++) {
-			String value = rawValues[i];
-			values[i] = NULL_SENTINEL.equals(value) ? null : value;
+			values[i] = normalizeValue(rawValues[i]);
 		}
 		return values;
 
@@ -437,8 +459,12 @@ public class MySQLTableSyntax {
 		if (!jsons.isEmpty())
 			builder.append(" "
 					+ jsons.keySet().stream().map(field -> "" + field + "=?").collect(Collectors.joining(connector)));
-		
-		return builder.toString().replace("true", "1").replace("false", "0");
+
+		// NOTE: this builds the SQL fragment "col=?" / "col=NEW.x"; all real values are
+		// bound via PreparedStatement placeholders, so there is no boolean literal to
+		// convert here. The previous blind replace("true"/"false") could only corrupt
+		// column names that happened to contain those substrings.
+		return builder.toString();
 
 	}
 
