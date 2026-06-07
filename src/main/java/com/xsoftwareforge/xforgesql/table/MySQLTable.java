@@ -110,22 +110,6 @@ public class MySQLTable {
         return update(what.toString(), where);
     }
 
-
-//    public InsertQuery update(String what, String where) {
-//        return new InsertQuery(new MySQLTableSyntax(this).update(what, where), Stream.of(MySQLTableSyntax.getEscapedValues(what), MySQLTableSyntax.getEscapedValues(where)).flatMap(Stream::of).toArray());
-//    }
-//    
-//    public InsertQuery update(Map<String, Object> data, String where) {
-//        StringBuilder what = new StringBuilder();
-//        for (Map.Entry<String, Object> entry : data.entrySet()) {
-//            if (what.length() > 0) {
-//                what.append(";");
-//            }
-//            what.append(entry.getKey()).append(":").append(MySQLTableSyntax.escapeValue(entry.getValue()));
-//        }
-//        return update(what.toString(), where);
-//    }
-
     public InsertQuery delete(String where) {
         return new InsertQuery(new MySQLTableSyntax(this).delete(where), MySQLTableSyntax.getEscapedValues(where));
     }
