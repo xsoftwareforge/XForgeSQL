@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import com.xsoftwareforge.xforgesql.builder.ColumnType;
+import com.xsoftwareforge.xforgesql.table.MySQLField;
 import com.xsoftwareforge.xforgesql.table.MySQLTable;
 
 /**
@@ -48,6 +50,16 @@ class MySQLTableSyntaxQuotingTest {
                 syntax("users").createIndex("idx_a", false, "a", "b"));
         assertEquals("CREATE UNIQUE INDEX `uq` ON `users` (`a`)",
                 syntax("users").createIndex("uq", true, "a"));
+    }
+
+    @Test
+    void addFieldEmitsNotNullOnlyWhenNullDisallowed() {
+        // allowNull defaults to true -> no NOT NULL
+        MySQLField nullable = new MySQLField("a", ColumnType.INT);
+        assertEquals("ALTER TABLE `users` ADD COLUMN `a` int(11)", syntax("users").addField(nullable));
+
+        MySQLField notNull = new MySQLField("b", ColumnType.INT).setAllowNull(false);
+        assertEquals("ALTER TABLE `users` ADD COLUMN `b` int(11) NOT NULL", syntax("users").addField(notNull));
     }
 
     @Test
