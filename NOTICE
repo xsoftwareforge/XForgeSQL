@@ -1,0 +1,31 @@
+XForgeSQL
+=========
+
+XForgeSQL is a fork of SpiderMySQL.
+
+Original work:
+  SpiderMySQL
+  Copyright (C) 2016-2018 Boris (Syranda) <mrsyranda98@web.de>
+  Source: https://gitlab.com/Syranda/SpiderMySQL
+  Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Fork / modifications:
+  XForgeSQL
+  Copyright (C) 2026 xsoftwareforge
+  Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+As required by the GPLv3 (section 5a), this is a modified version of the
+original SpiderMySQL. Significant changes made in this fork include
+(non-exhaustive):
+
+  - Rewritten ConnectionManager (HikariCP connection pooling, transactions).
+  - Substantially reworked InsertQuery, RecordResult and MySQLTableSyntax.
+  - Added JOIN support (builder/Join, JoinCondition, JoinType).
+  - Added utility helpers (utils/Utils).
+  - Introduction of the new canonical package "com.xsoftwareforge.xforgesql".
+    The legacy package "de.syranda.spidermysql" is retained as a deprecated
+    compatibility layer and will be removed in a future release.
+
+This product bundles third-party dependencies that are distributed under
+their own licenses (MySQL Connector/J, HikariCP, log4j, slf4j, json-simple,
+protobuf, jaxb-api). Refer to the respective projects for their license terms.
