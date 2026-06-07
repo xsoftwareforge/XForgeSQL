@@ -1,17 +1,19 @@
 package com.xsoftwareforge.xforgesql.serializer;
 
 import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Manages all {@link ClassSerializer}s
- * 
+ *
  * @author Boris
  *
  * @param <N> The class the serializer handles
  */
 public abstract class ClassSerializer<N> {
 
-	private static HashMap<Class<?>, ClassSerializer<?>> serializers = new HashMap<Class<?>, ClassSerializer<?>>();
+	private static final Map<Class<?>, ClassSerializer<?>> serializers = new ConcurrentHashMap<>();
 	
 	public static void addClassSerializer(Class<?> clazz, ClassSerializer<?> serializer) {		
 		serializers.put(clazz, serializer);		
