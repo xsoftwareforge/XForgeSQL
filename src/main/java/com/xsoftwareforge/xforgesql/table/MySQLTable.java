@@ -1,6 +1,8 @@
 package com.xsoftwareforge.xforgesql.table;
 
+import java.util.Collections;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.xsoftwareforge.xforgesql.builder.ForeignKey;
@@ -214,5 +216,114 @@ public class MySQLTable {
         }
 
         return new ResultQuery(String.format("SELECT MAX(%s) AS %s FROM %s;", fieldName, fieldName, getTarget()));
+    }
+
+    // =========================================================================
+    // Structured, fully-parameterized API (bypasses the "col:value;" DSL).
+    //
+    // Values may contain ANY characters, including ';' and ':'. Column names are
+    // backtick-quoted via MySQLTableSyntax.quoteIdentifier. Column iteration order
+    // follows the given map, so pass a LinkedHashMap when a stable order matters.
+    // =========================================================================
+
+    /**
+     * Builds an {@code INSERT} from a column-to-value map.
+     *
+     * @param values non-empty map of column name to value
+     */
+    public InsertQuery insertValues(Map<String, Object> values) {
+        requireNonEmpty(values, "values");
+        String query = "INSERT INTO " + getTarget() + " (" + columnList(values) + ") VALUES ("
+                + placeholders(values.size()) + ")";
+        return new InsertQuery(query, valuesArray(values));
+    }
+
+    /**
+     * Builds an {@code INSERT ... ON DUPLICATE KEY UPDATE} from a column-to-value map.
+     *
+     * @param values non-empty map of column name to value
+     */
+    public InsertQuery insertUpdateValues(Map<String, Object> values) {
+        requireNonEmpty(values, "values");
+        String query = "INSERT INTO " + getTarget() + " (" + columnList(values) + ") VALUES ("
+                + placeholders(values.size()) + ") ON DUPLICATE KEY UPDATE " + assignmentList(values, ", ");
+        Object[] base = valuesArray(values);
+        return new InsertQuery(query, concat(base, base));
+    }
+
+    /**
+     * Builds an {@code UPDATE ... SET ... [WHERE ...]} from column-to-value maps.
+     * An empty or {@code null} {@code where} map updates <strong>all</strong> rows.
+     *
+     * @param what  non-empty map of column name to new value
+     * @param where map of column name to value, AND-joined as equality conditions
+     */
+    public InsertQuery updateValues(Map<String, Object> what, Map<String, Object> where) {
+        requireNonEmpty(what, "what");
+        String query = "UPDATE " + getTarget() + " SET " + assignmentList(what, ", ");
+        Object[] values = valuesArray(what);
+        if (where != null && !where.isEmpty()) {
+            query += " WHERE " + assignmentList(where, " AND ");
+            values = concat(values, valuesArray(where));
+        }
+        return new InsertQuery(query, values);
+    }
+
+    /**
+     * Builds a {@code SELECT * ... [WHERE ...]} from a column-to-value map.
+     * An empty or {@code null} {@code where} map selects all rows.
+     *
+     * @param where map of column name to value, AND-joined as equality conditions
+     */
+    public ResultQuery getWhere(Map<String, Object> where) {
+        if (where == null || where.isEmpty()) {
+            return new ResultQuery("SELECT * FROM " + getTarget());
+        }
+        String query = "SELECT * FROM " + getTarget() + " WHERE " + assignmentList(where, " AND ");
+        return new ResultQuery(query, valuesArray(where));
+    }
+
+    /**
+     * Builds a {@code DELETE ... WHERE ...} from a column-to-value map. The map must
+     * be non-empty; use {@link #deleteAll()} to delete every row.
+     *
+     * @param where non-empty map of column name to value, AND-joined as equality conditions
+     */
+    public InsertQuery deleteWhere(Map<String, Object> where) {
+        requireNonEmpty(where, "where");
+        String query = "DELETE FROM " + getTarget() + " WHERE " + assignmentList(where, " AND ");
+        return new InsertQuery(query, valuesArray(where));
+    }
+
+    // --- structured-API helpers ---
+
+    private static void requireNonEmpty(Map<String, Object> map, String name) {
+        if (map == null || map.isEmpty()) {
+            throw new IllegalArgumentException(name + " must not be null or empty");
+        }
+    }
+
+    private static String columnList(Map<String, Object> data) {
+        return data.keySet().stream().map(MySQLTableSyntax::quoteIdentifier).collect(Collectors.joining(", "));
+    }
+
+    private static String assignmentList(Map<String, Object> data, String connector) {
+        return data.keySet().stream().map(k -> MySQLTableSyntax.quoteIdentifier(k) + "=?")
+                .collect(Collectors.joining(connector));
+    }
+
+    private static String placeholders(int count) {
+        return String.join(", ", Collections.nCopies(count, "?"));
+    }
+
+    private static Object[] valuesArray(Map<String, Object> data) {
+        return data.values().toArray();
+    }
+
+    private static Object[] concat(Object[] a, Object[] b) {
+        Object[] result = new Object[a.length + b.length];
+        System.arraycopy(a, 0, result, 0, a.length);
+        System.arraycopy(b, 0, result, a.length, b.length);
+        return result;
     }
 }

@@ -25,6 +25,22 @@ import com.xsoftwareforge.xforgesql.table.MySQLTable;
 import com.xsoftwareforge.xforgesql.utils.Serializer;
 import com.xsoftwareforge.xforgesql.utils.Utils;
 
+/**
+ * Builds SQL strings for {@link MySQLTable} operations.
+ * <p>
+ * Many methods here use a compact value DSL of the form
+ * {@code "col:value;col2:value2"}: entries are separated by {@code ';'} and a
+ * key/value pair by the first {@code ':'}. As a consequence a <strong>value must
+ * not contain a {@code ';'}</strong> (a {@code ':'} inside a value is fine, only
+ * the first one splits). Inputs that violate this now fail fast with an
+ * {@link IllegalArgumentException} instead of producing a malformed query.
+ * <p>
+ * For values that may contain arbitrary characters, prefer the structured,
+ * fully-parameterized API on {@link MySQLTable} (e.g.
+ * {@link MySQLTable#insertValues(java.util.Map)},
+ * {@link MySQLTable#updateValues(java.util.Map, java.util.Map)},
+ * {@link MySQLTable#getWhere(java.util.Map)}), which bypasses this DSL entirely.
+ */
 public class MySQLTableSyntax {
 
   private String tableName;
@@ -51,7 +67,7 @@ public class MySQLTableSyntax {
 	public String insert(String values) {
 		values = Utils.replaceLastSemicolon(values);
 		if (!checkSyntax(values))
-			ConnectionManager.handleException(new IllegalArgumentException("Syntax error for query " + values), false);
+			throw new IllegalArgumentException("Syntax error for query " + values);
 
 		String query = "INSERT INTO " + getTarget() + " (" + getEscapedKeys(values, ", ") + ") VALUES ("
 				+ getPreparedValues(values, ", ") + ")";
@@ -62,7 +78,7 @@ public class MySQLTableSyntax {
 	public String insertUpdate(String values) {
 		values = Utils.replaceLastSemicolon(values);
 		if (!checkSyntax(values))
-			ConnectionManager.handleException(new IllegalArgumentException("Syntax error for query " + values), false);
+			throw new IllegalArgumentException("Syntax error for query " + values);
 
 		String query = "INSERT INTO " + getTarget() + " (" + getEscapedKeys(values, ", ") + ") VALUES ("
 				+ getPreparedValues(values, ", ") + ") ON DUPLICATE KEY UPDATE " + getEscapedKeyValueList(values, ", ");
@@ -73,7 +89,7 @@ public class MySQLTableSyntax {
 	public String insertIgnore(String values) {
 		values = Utils.replaceLastSemicolon(values);
 		if (!checkSyntax(values))
-			ConnectionManager.handleException(new IllegalArgumentException("Syntax error for query " + values), false);
+			throw new IllegalArgumentException("Syntax error for query " + values);
 
 		String query = "INSERT IGNORE INTO " + getTarget() + " (" + getEscapedKeys(values, ", ") + ") VALUES ("
 				+ getPreparedValues(values, ", ") + ")";
@@ -191,6 +207,21 @@ public class MySQLTableSyntax {
 
 	public String getDatabase() {
 		return this.database;
+	}
+
+	/**
+	 * Quotes a MySQL identifier (column/table name) with backticks, escaping any
+	 * embedded backtick by doubling it. Use this whenever an identifier is
+	 * interpolated into a query so it cannot break out of its quoting.
+	 *
+	 * @param identifier the raw identifier; must not be {@code null}
+	 * @return the backtick-quoted identifier, e.g. {@code `my col`}
+	 */
+	public static String quoteIdentifier(String identifier) {
+		if (identifier == null) {
+			throw new IllegalArgumentException("identifier must not be null");
+		}
+		return "`" + identifier.replace("`", "``") + "`";
 	}
 
 	public String changeColumn(String field, MySQLField newField) {
