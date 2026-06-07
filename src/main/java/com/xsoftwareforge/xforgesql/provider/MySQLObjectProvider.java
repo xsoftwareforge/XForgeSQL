@@ -1,9 +1,9 @@
 package com.xsoftwareforge.xforgesql.provider;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -16,8 +16,8 @@ public class MySQLObjectProvider<N> {
 	
 	private ProviderThread thread = new ProviderThread();
 		
-	public static <M> MySQLObjectProvider<M> loadForClass(Class<M> clazz, Consumer<MySQLObjectProvider<M>> setup) {
-		
+	public static synchronized <M> MySQLObjectProvider<M> loadForClass(Class<M> clazz, Consumer<MySQLObjectProvider<M>> setup) {
+
 		if (forClass(clazz) != null) {
 			return forClass(clazz);
 		}
@@ -41,7 +41,7 @@ public class MySQLObjectProvider<N> {
 		return loadForClass(clazz, null);
 	}
 	
-	private static List<MySQLObjectProvider<?>> providers = new ArrayList<>();
+	private static List<MySQLObjectProvider<?>> providers = new CopyOnWriteArrayList<>();
 	
 	public static List<MySQLObjectProvider<?>> all() {
 		return providers;
@@ -54,7 +54,7 @@ public class MySQLObjectProvider<N> {
 	
 	
 	private Class<N> clazz;
-	private List<ProvidedObject<N>> objects = new ArrayList<>();
+	private List<ProvidedObject<N>> objects = new CopyOnWriteArrayList<>();
 	
 	private boolean persistent = false;
 

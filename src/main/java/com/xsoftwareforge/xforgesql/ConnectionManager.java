@@ -4,8 +4,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -20,7 +20,7 @@ import org.apache.logging.log4j.Logger;
 public final class ConnectionManager {
 
     private static HikariDataSource mainConnection;
-    private static List<HikariDataSource> dataSources = new ArrayList<>();
+    private static List<HikariDataSource> dataSources = new CopyOnWriteArrayList<>();
     private static SpiderExceptionHandler handler = new SpiderExceptionHandler() {      
         @Override
         public void handleException(Exception exception, boolean queryExecuted) {
@@ -237,7 +237,7 @@ public final class ConnectionManager {
 
     private static ExecutorService service;
 
-    public static ExecutorService threadPool() {
+    public static synchronized ExecutorService threadPool() {
         if (service == null) {
             service = Executors.newCachedThreadPool();
         }
