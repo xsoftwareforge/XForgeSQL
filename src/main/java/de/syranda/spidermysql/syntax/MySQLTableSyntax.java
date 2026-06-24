@@ -242,7 +242,7 @@ public class MySQLTableSyntax {
 		String query = "ALTER TABLE " + getTarget() + " ADD COLUMN " + field.getFieldName() + " " + field.getType()
 				+ (field.getLength() != 0 ? "(" + field.getLength() + ")" : "");
 
-		if (field.allowNull())
+		if (!field.allowNull())
 			query += " NOT NULL";
 		if (field.getDefaultValue() != null) {
 
