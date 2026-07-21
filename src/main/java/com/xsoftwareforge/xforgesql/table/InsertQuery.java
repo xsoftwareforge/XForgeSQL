@@ -33,6 +33,8 @@ public class InsertQuery {
     private Runnable onSuccess;
 
     private Boolean success;
+    private volatile Integer affectedRows;
+    private volatile boolean async = false;
     private final StackTraceElement origin;
     private final String pluginHint;
 
@@ -142,6 +144,7 @@ public class InsertQuery {
     
     public void async() {
         executed = true;
+        async = true;
         ConnectionManager.threadPool().execute(() -> {
             sync();
         });
@@ -197,10 +200,10 @@ public class InsertQuery {
     }
 
     
-    private void syncOperation(Connection conn) throws SQLException {
+    void syncOperation(Connection conn) throws SQLException {
         Connection usedConn = conn != null ? conn : ConnectionManager.getMainConnection().getConnection();
         try {
-            executeStatement(usedConn, query, values);
+            this.affectedRows = executeStatement(usedConn, query, values);
             this.success = true;
             if (onSuccess != null) {
                 onSuccess.run();
@@ -222,12 +225,12 @@ public class InsertQuery {
         }
     }
 
-    private static void executeStatement(Connection connection, String query, Object[] values) throws SQLException {
+    private static int executeStatement(Connection connection, String query, Object[] values) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(query)) {
             for (int i = 0; i < values.length; i++) {
                 ps.setObject(i + 1, values[i]);
             }
-            ps.executeUpdate();
+            return ps.executeUpdate();
         }
     }
     
@@ -384,6 +387,18 @@ public class InsertQuery {
     
     public boolean isExecuted() {
         return executed;
+    }
+
+    /**
+     * The number of rows the statement changed, or {@code null} when that number is
+     * unknown: the query never ran, it failed, it was queued for a later retry, or it
+     * was dispatched via {@link #async()}.
+     *
+     * <p>A guard such as {@code WHERE balance >= ?} reports {@code 0} when it rejected
+     * the write. {@code null} must never be read as a rejection — the outcome is open.
+     */
+    public Integer getAffectedRows() {
+        return async ? null : affectedRows;
     }
 
     private static final class PendingWrite {

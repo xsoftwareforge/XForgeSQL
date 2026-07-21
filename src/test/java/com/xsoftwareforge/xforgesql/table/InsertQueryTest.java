@@ -1,14 +1,93 @@
 package com.xsoftwareforge.xforgesql.table;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.SQLTransientConnectionException;
 
 import org.junit.jupiter.api.Test;
 
 class InsertQueryTest {
+
+    /**
+     * A JDBC connection whose {@code executeUpdate} returns {@code updateCount}, or throws
+     * {@code failure} when one is given. Everything else returns a type-appropriate default.
+     */
+    private static Connection fakeConnection(int updateCount, SQLException failure) {
+        PreparedStatement statement = (PreparedStatement) Proxy.newProxyInstance(
+                InsertQueryTest.class.getClassLoader(), new Class<?>[] { PreparedStatement.class },
+                (proxy, method, args) -> {
+                    if ("executeUpdate".equals(method.getName())) {
+                        if (failure != null) {
+                            throw failure;
+                        }
+                        return updateCount;
+                    }
+                    return defaultValue(method.getReturnType());
+                });
+        return (Connection) Proxy.newProxyInstance(
+                InsertQueryTest.class.getClassLoader(), new Class<?>[] { Connection.class },
+                (proxy, method, args) -> "prepareStatement".equals(method.getName())
+                        ? statement
+                        : defaultValue(method.getReturnType()));
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (type == boolean.class) {
+            return false;
+        }
+        if (type == int.class) {
+            return 0;
+        }
+        if (type == long.class) {
+            return 0L;
+        }
+        return null;
+    }
+
+    @Test
+    void reportsAffectedRowCountAfterExecution() throws SQLException {
+        InsertQuery query = new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7);
+        query.syncOperation(fakeConnection(3, null));
+        assertEquals(3, query.getAffectedRows());
+    }
+
+    @Test
+    void reportsZeroWhenAGuardMatchedNoRow() throws SQLException {
+        InsertQuery query = new InsertQuery("UPDATE wallets SET points=points-? WHERE points>=?", 5, 5);
+        query.syncOperation(fakeConnection(0, null));
+        assertEquals(0, query.getAffectedRows());
+    }
+
+    @Test
+    void unexecutedQueryReportsAbsentNotZero() {
+        assertNull(new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7).getAffectedRows());
+    }
+
+    @Test
+    void failedExecutionReportsAbsent() {
+        InsertQuery query = new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7);
+        SQLException failure = new SQLTransientConnectionException("Connection is not available");
+        assertThrows(SQLException.class, () -> query.syncOperation(fakeConnection(0, failure)));
+        assertNull(query.getAffectedRows());
+        // The same failure is what queues the write for a later retry, so a queued write is
+        // absent too — it must never be read as "the guard rejected it".
+        assertTrue(query.shouldQueueAfterFailure(failure));
+    }
+
+    @Test
+    void asyncExecutionReportsAbsent() {
+        InsertQuery query = new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7);
+        query.async();
+        assertNull(query.getAffectedRows());
+    }
 
     @Test
     void ignoresDuplicateIndexNameOnCreateIndex() {
