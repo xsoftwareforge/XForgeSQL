@@ -78,4 +78,89 @@ class MySQLTableStructuredApiTest {
         assertEquals("INSERT INTO `users` (`we``ird`) VALUES (?)", q.getQuery());
         assertArrayEquals(new Object[] { "x" }, q.getValues());
     }
+
+    // --- relative assignments ---
+
+    @Test
+    void relativeAssignmentReferencesStoredValueAndBindsOperandOnce() {
+        InsertQuery q = new MySQLTable("wallets")
+                .updateValues(ordered("points", Assignment.increment(5)), ordered("id", 7));
+        assertEquals("UPDATE `wallets` SET `points` = `points` + ? WHERE `id`=?", q.getQuery());
+        assertArrayEquals(new Object[] { 5, 7 }, q.getValues());
+    }
+
+    @Test
+    void decrementRendersMinusWithPositiveOperand() {
+        InsertQuery q = new MySQLTable("wallets").updateValues(ordered("points", Assignment.decrement(5)), null);
+        assertEquals("UPDATE `wallets` SET `points` = `points` - ?", q.getQuery());
+        assertArrayEquals(new Object[] { 5 }, q.getValues());
+    }
+
+    @Test
+    void mixedPlainAndRelativeAssignmentsKeepRenderedParameterOrder() {
+        InsertQuery q = new MySQLTable("wallets").updateValues(
+                ordered("points", Assignment.increment(5), "note", "bonus", "spent", Assignment.decrement(2)), null);
+        assertEquals("UPDATE `wallets` SET `points` = `points` + ?, `note`=?, `spent` = `spent` - ?", q.getQuery());
+        assertArrayEquals(new Object[] { 5, "bonus", 2 }, q.getValues());
+    }
+
+    @Test
+    void relativeAssignmentQuotesIdentifierOnBothSides() {
+        InsertQuery q = new MySQLTable("wallets").updateValues(ordered("we`ird", Assignment.increment(1)), null);
+        assertEquals("UPDATE `wallets` SET `we``ird` = `we``ird` + ?", q.getQuery());
+        assertArrayEquals(new Object[] { 1 }, q.getValues());
+    }
+
+    @Test
+    void insertValuesRejectAssignmentsAndConditions() {
+        MySQLTable table = new MySQLTable("wallets");
+        assertThrows(IllegalArgumentException.class,
+                () -> table.insertValues(ordered("points", Assignment.increment(1))));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.insertUpdateValues(ordered("id", 1, "points", Assignment.increment(1))));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.insertValues(ordered("points", Condition.atLeast(1))));
+    }
+
+    // --- comparison conditions ---
+
+    @Test
+    void eachComparisonOperatorRendersItsSymbol() {
+        MySQLTable table = new MySQLTable("wallets");
+        assertEquals("SELECT * FROM `wallets` WHERE `p` >= ?", table.getWhere(ordered("p", Condition.atLeast(1))).getQuery());
+        assertEquals("SELECT * FROM `wallets` WHERE `p` <= ?", table.getWhere(ordered("p", Condition.atMost(1))).getQuery());
+        assertEquals("SELECT * FROM `wallets` WHERE `p` > ?", table.getWhere(ordered("p", Condition.greaterThan(1))).getQuery());
+        assertEquals("SELECT * FROM `wallets` WHERE `p` < ?", table.getWhere(ordered("p", Condition.lessThan(1))).getQuery());
+        assertEquals("SELECT * FROM `wallets` WHERE `p` != ?", table.getWhere(ordered("p", Condition.notEqual(1))).getQuery());
+    }
+
+    @Test
+    void conditionsAndJoinInMapOrderWithMatchingParameters() {
+        InsertQuery q = new MySQLTable("wallets").updateValues(
+                ordered("points", Assignment.decrement(10)),
+                ordered("id", 7, "points", Condition.atLeast(10), "locked", Condition.notEqual(true)));
+        assertEquals("UPDATE `wallets` SET `points` = `points` - ? WHERE `id`=? AND `points` >= ? AND `locked` != ?",
+                q.getQuery());
+        assertArrayEquals(new Object[] { 10, 7, 10, true }, q.getValues());
+    }
+
+    @Test
+    void conditionsWorkInDeleteWhereToo() {
+        InsertQuery q = new MySQLTable("wallets").deleteWhere(ordered("points", Condition.lessThan(0), "id", 7));
+        assertEquals("DELETE FROM `wallets` WHERE `points` < ? AND `id`=?", q.getQuery());
+        assertArrayEquals(new Object[] { 0, 7 }, q.getValues());
+    }
+
+    @Test
+    void assignmentAndConditionAreNotInterchangeable() {
+        MySQLTable table = new MySQLTable("wallets");
+        assertThrows(IllegalArgumentException.class,
+                () -> table.updateValues(ordered("points", Condition.atLeast(1)), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.updateValues(ordered("points", 1), ordered("points", Assignment.increment(1))));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.getWhere(ordered("points", Assignment.increment(1))));
+        assertThrows(IllegalArgumentException.class,
+                () -> table.deleteWhere(ordered("points", Assignment.increment(1))));
+    }
 }

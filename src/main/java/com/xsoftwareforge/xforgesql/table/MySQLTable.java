@@ -233,6 +233,7 @@ public class MySQLTable {
      */
     public InsertQuery insertValues(Map<String, Object> values) {
         requireNonEmpty(values, "values");
+        requirePlainValues(values);
         String query = "INSERT INTO " + getTarget() + " (" + columnList(values) + ") VALUES ("
                 + placeholders(values.size()) + ")";
         return new InsertQuery(query, valuesArray(values));
@@ -245,8 +246,11 @@ public class MySQLTable {
      */
     public InsertQuery insertUpdateValues(Map<String, Object> values) {
         requireNonEmpty(values, "values");
+        // The value array is bound twice (VALUES and ON DUPLICATE KEY UPDATE), so a relative
+        // assignment could not be expressed in the VALUES half. Reject it instead of mis-binding.
+        requirePlainValues(values);
         String query = "INSERT INTO " + getTarget() + " (" + columnList(values) + ") VALUES ("
-                + placeholders(values.size()) + ") ON DUPLICATE KEY UPDATE " + assignmentList(values, ", ");
+                + placeholders(values.size()) + ") ON DUPLICATE KEY UPDATE " + setList(values);
         Object[] base = valuesArray(values);
         return new InsertQuery(query, concat(base, base));
     }
@@ -260,10 +264,10 @@ public class MySQLTable {
      */
     public InsertQuery updateValues(Map<String, Object> what, Map<String, Object> where) {
         requireNonEmpty(what, "what");
-        String query = "UPDATE " + getTarget() + " SET " + assignmentList(what, ", ");
+        String query = "UPDATE " + getTarget() + " SET " + setList(what);
         Object[] values = valuesArray(what);
         if (where != null && !where.isEmpty()) {
-            query += " WHERE " + assignmentList(where, " AND ");
+            query += " WHERE " + conditionList(where);
             values = concat(values, valuesArray(where));
         }
         return new InsertQuery(query, values);
@@ -279,7 +283,7 @@ public class MySQLTable {
         if (where == null || where.isEmpty()) {
             return new ResultQuery("SELECT * FROM " + getTarget());
         }
-        String query = "SELECT * FROM " + getTarget() + " WHERE " + assignmentList(where, " AND ");
+        String query = "SELECT * FROM " + getTarget() + " WHERE " + conditionList(where);
         return new ResultQuery(query, valuesArray(where));
     }
 
@@ -291,7 +295,7 @@ public class MySQLTable {
      */
     public InsertQuery deleteWhere(Map<String, Object> where) {
         requireNonEmpty(where, "where");
-        String query = "DELETE FROM " + getTarget() + " WHERE " + assignmentList(where, " AND ");
+        String query = "DELETE FROM " + getTarget() + " WHERE " + conditionList(where);
         return new InsertQuery(query, valuesArray(where));
     }
 
@@ -307,9 +311,38 @@ public class MySQLTable {
         return data.keySet().stream().map(MySQLTableSyntax::quoteIdentifier).collect(Collectors.joining(", "));
     }
 
-    private static String assignmentList(Map<String, Object> data, String connector) {
-        return data.keySet().stream().map(k -> MySQLTableSyntax.quoteIdentifier(k) + "=?")
-                .collect(Collectors.joining(connector));
+    /** Renders the SET clause. Accepts plain values and {@link Assignment}, rejects {@link Condition}. */
+    private static String setList(Map<String, Object> data) {
+        return data.entrySet().stream().map(e -> {
+            String column = MySQLTableSyntax.quoteIdentifier(e.getKey());
+            Object value = e.getValue();
+            if (value instanceof Condition) {
+                throw new IllegalArgumentException("Condition is not allowed in an assignment: " + e.getKey());
+            }
+            return value instanceof Assignment ? ((Assignment) value).render(column) : column + "=?";
+        }).collect(Collectors.joining(", "));
+    }
+
+    /** Renders a WHERE clause. Accepts plain values and {@link Condition}, rejects {@link Assignment}. */
+    private static String conditionList(Map<String, Object> data) {
+        return data.entrySet().stream().map(e -> {
+            String column = MySQLTableSyntax.quoteIdentifier(e.getKey());
+            Object value = e.getValue();
+            if (value instanceof Assignment) {
+                throw new IllegalArgumentException("Assignment is not allowed in a condition: " + e.getKey());
+            }
+            return value instanceof Condition ? ((Condition) value).render(column) : column + "=?";
+        }).collect(Collectors.joining(" AND "));
+    }
+
+    /** INSERT columns bind their value once and cannot reference the stored value. */
+    private static void requirePlainValues(Map<String, Object> data) {
+        for (Map.Entry<String, Object> e : data.entrySet()) {
+            if (e.getValue() instanceof Assignment || e.getValue() instanceof Condition) {
+                throw new IllegalArgumentException(
+                        "Relative assignments and conditions are not supported in INSERT values: " + e.getKey());
+            }
+        }
     }
 
     private static String placeholders(int count) {
@@ -317,7 +350,17 @@ public class MySQLTable {
     }
 
     private static Object[] valuesArray(Map<String, Object> data) {
-        return data.values().toArray();
+        return data.values().stream().map(MySQLTable::unwrap).toArray();
+    }
+
+    private static Object unwrap(Object value) {
+        if (value instanceof Assignment) {
+            return ((Assignment) value).getOperand();
+        }
+        if (value instanceof Condition) {
+            return ((Condition) value).getOperand();
+        }
+        return value;
     }
 
     private static Object[] concat(Object[] a, Object[] b) {

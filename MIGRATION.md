@@ -37,6 +37,20 @@ Get-ChildItem -Recurse -Filter *.java |
 (The `Where-Object` guard skips the library itself so its deprecated bridge
 classes stay intact.)
 
+## Structured-API-only features
+
+Some newer capabilities exist **only** in the structured `Map<String, Object>`
+API and are not reachable from the legacy `"key:value;key:value"` string syntax:
+
+- **Relative assignments** (`SET \`col\` = \`col\` + ?`) via `Assignment`.
+- **Comparison conditions** (`WHERE \`col\` >= ?`) via `Condition`.
+
+The legacy string syntax cannot gain these: it reserves `>` inside a key for
+JSON sub-key access, so a comparison syntax would collide with an existing
+feature. Callers that need a guarded update move to `updateValues(what, where)`
+and read `InsertQuery.getAffectedRows()` — see the "Guarded updates" section in
+[`README.md`](README.md).
+
 ## Roadmap
 
 1. **Done – dual-API introduced.** New `com.xsoftwareforge.xforgesql` package

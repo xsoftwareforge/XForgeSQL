@@ -47,6 +47,43 @@ RecordResult result = people.get("surname:Lovelace").sync();
 A fuller example lives in
 `src/main/java/com/xsoftwareforge/xforgesql/samples/Sample1.java`.
 
+## Guarded updates (compare-and-swap)
+
+The structured API (`insertValues`, `updateValues`, `getWhere`, `deleteWhere` —
+the `Map<String, Object>` overloads) can express an assignment relative to the
+stored value and a comparison condition. Together with the affected-row count
+that is the database-level equivalent of a compare-and-swap, so a debit does not
+need a JVM lock:
+
+```java
+import static java.util.Map.of;
+import com.xsoftwareforge.xforgesql.table.Assignment;
+import com.xsoftwareforge.xforgesql.table.Condition;
+
+MySQLTable wallets = new MySQLTable("wallets");
+
+InsertQuery debit = wallets.updateValues(
+        of("balance", Assignment.decrement(amount)),   // SET `balance` = `balance` - ?
+        of("id", walletId, "balance", Condition.atLeast(amount))); // WHERE `id`=? AND `balance` >= ?
+debit.sync();
+
+Integer changed = debit.getAffectedRows();
+if (changed == null) {
+    // Unknown: never ran, failed, was queued for a later retry, or was dispatched
+    // via async(). Do NOT read this as a rejection — the write may still apply.
+} else if (changed == 0) {
+    // The guard rejected it: the balance did not cover the amount.
+} else {
+    // Applied.
+}
+```
+
+Operators: `Assignment.increment` / `decrement`; `Condition.atLeast`, `atMost`,
+`greaterThan`, `lessThan`, `notEqual`. Column names are always backtick-quoted
+and every operand is a bound parameter. An `Assignment` in a `where` map (or a
+`Condition` in a `what` map) throws — as does either in `insertValues` /
+`insertUpdateValues`, whose values are bound as literals.
+
 ## Maven coordinates
 
 Currently still published as the legacy artifact for backward compatibility:
