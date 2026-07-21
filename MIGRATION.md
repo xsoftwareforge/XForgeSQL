@@ -1,15 +1,14 @@
 # Migration: SpiderMySQL (`de.syranda.spidermysql`) → XForgeSQL (`com.xsoftwareforge.xforgesql`)
 
-XForgeSQL is the continued, renamed version of SpiderMySQL. The library now
-ships **two parallel packages** inside the same artifact:
+XForgeSQL is the continued, renamed version of SpiderMySQL. Since **2.1.0** the
+only package is `com.xsoftwareforge.xforgesql`; the deprecated
+`de.syranda.spidermysql` bridge that 1.13.0 and 2.0.0 still carried is gone.
 
-| Package | Status |
-|---|---|
-| `com.xsoftwareforge.xforgesql.*` | **canonical** – use this for all new code |
-| `de.syranda.spidermysql.*` | **deprecated** – kept as a compatibility bridge, slated for removal |
-
-The class names are **identical** in both packages. Only the package prefix
-differs. Migrating consumer code is therefore a pure import swap.
+The class names were **identical** in both packages, so migrating consumer code
+is an import swap. Two library-internal details do differ, which matters only
+for tests that assert on generated SQL: the canonical package quotes
+identifiers in generated DDL (`` ALTER TABLE `users` … ``) and uses a different
+internal NULL sentinel.
 
 ## How to migrate a consumer
 
@@ -53,18 +52,16 @@ and read `InsertQuery.getAffectedRows()` — see the "Guarded updates" section i
 
 ## Roadmap
 
+All four steps are done:
+
 1. **Done – dual-API introduced.** New `com.xsoftwareforge.xforgesql` package
    added; legacy `de.syranda.spidermysql` package marked `@Deprecated`.
-   Maven coordinates are still `de.syranda:spidermysql:1.13.0` so existing
-   consumer POMs keep resolving.
-2. **Next – migrate consumers.** Apply the import swap above across the
-   plugins workspace (~278 files). Verify the build.
-3. **Later – change Maven coordinates.** Switch to
-   `com.xsoftwareforge:xforgesql` (new version, e.g. `2.0.0`) and update the
-   22 consumer POMs. This is the step that enables publishing to Maven Central
-   under the verified `com.xsoftwareforge` namespace.
-4. **Finally – remove the legacy package** `de.syranda.spidermysql` once no
-   consumer references it anymore.
+2. **Done – coordinates changed.** `2.0.0` moved to
+   `com.xsoftwareforge:xforgesql`, which is the namespace verified for Maven
+   Central publishing.
+3. **Done – consumers migrated.** The Spacewar plugins workspace and the lobby
+   server run on the canonical package.
+4. **Done – legacy package removed** in `2.1.0`.
 
 ## License
 

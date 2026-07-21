@@ -7,15 +7,13 @@
 	  XForgeSQL - continued development of SpiderMySQL (forked from
 	  https://gitlab.com/Syranda/SpiderMySQL, GPLv3). See NOTICE / MIGRATION.md.
 
-	  NOTE: groupId/artifactId are intentionally kept as de.syranda:spidermysql
-	  for now so existing consumer POMs keep resolving while the new
-	  com.xsoftwareforge.xforgesql package is rolled out. The coordinates will
-	  change to com.xsoftwareforge:xforgesql (new major version) in a later step
-	  - that is also the namespace verified for Maven Central publishing.
+	  2.0.0 carried the new coordinates alongside the deprecated
+	  de.syranda.spidermysql package; 2.1.0 dropped that package. The only
+	  namespace is com.xsoftwareforge.xforgesql.
 	-->
-	<groupId>de.syranda</groupId>
-	<artifactId>spidermysql</artifactId>
-	<version>1.13.0</version>
+	<groupId>com.xsoftwareforge</groupId>
+	<artifactId>xforgesql</artifactId>
+	<version>2.1.0</version>
 
 
 	<properties>

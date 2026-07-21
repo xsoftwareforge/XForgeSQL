@@ -12,13 +12,9 @@ mapping/serialization, events and triggers.
 
 ## Package layout
 
-| Package | Status |
-|---|---|
-| `com.xsoftwareforge.xforgesql.*` | **canonical** – use for all new code |
-| `de.syranda.spidermysql.*` | **deprecated** compatibility bridge, will be removed |
-
-Both packages expose identical class names; only the prefix differs. See
-[`MIGRATION.md`](MIGRATION.md) for how to move existing code over.
+Everything lives under `com.xsoftwareforge.xforgesql.*`. The deprecated
+`de.syranda.spidermysql.*` bridge was removed in 2.1.0; see
+[`MIGRATION.md`](MIGRATION.md) if you still have code on it.
 
 ## Quick start
 
@@ -86,13 +82,11 @@ and every operand is a bound parameter. An `Assignment` in a `where` map (or a
 
 ## Maven coordinates
 
-Currently still published as the legacy artifact for backward compatibility:
-
 ```xml
 <dependency>
-    <groupId>de.syranda</groupId>
-    <artifactId>spidermysql</artifactId>
-    <version>1.13.0</version>
+    <groupId>com.xsoftwareforge</groupId>
+    <artifactId>xforgesql</artifactId>
+    <version>2.1.0</version>
 </dependency>
 ```
 
