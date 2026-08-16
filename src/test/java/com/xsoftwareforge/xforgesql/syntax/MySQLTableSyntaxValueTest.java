@@ -32,4 +32,26 @@ class MySQLTableSyntaxValueTest {
         String fragment = MySQLTableSyntax.getEscapedKeyValueList("istrue:1", ", ");
         assertEquals("istrue=?", fragment);
     }
+
+    @Test
+    void encodedValueSurvivesSemicolonAndBindsAsPlainText() {
+        // a forum post ending in a ";-)" smiley used to blow up insertUpdate()
+        String text = "Hat sich erledigt, hab welche bekommen ;-)";
+        String raw = "content:" + MySQLTableSyntax.encodeValue(text) + ";id:7";
+
+        assertEquals("content, id", MySQLTableSyntax.getEscapedKeys(raw, ", "));
+        assertArrayEquals(new Object[] { text, "7" }, MySQLTableSyntax.getEscapedValues(raw));
+    }
+
+    @Test
+    void encodeValueLeavesOrdinaryValuesUntouched() {
+        assertEquals("plain text: with a colon", MySQLTableSyntax.encodeValue("plain text: with a colon"));
+    }
+
+    @Test
+    void encodedValueCannotInjectAnExtraColumn() {
+        // without encoding, the text after ';' would become an unquoted column name
+        String raw = "content:" + MySQLTableSyntax.encodeValue("hi;evil) VALUES (1) -- :x") + ";id:7";
+        assertEquals("content, id", MySQLTableSyntax.getEscapedKeys(raw, ", "));
+    }
 }

@@ -3,6 +3,8 @@ package com.xsoftwareforge.xforgesql.syntax;
 import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;
@@ -46,6 +48,7 @@ public class MySQLTableSyntax {
   private String tableName;
   private String database;
   private static final String NULL_SENTINEL = "__XFORGESQL_NULL__";
+  private static final String B64_SENTINEL = "__XFORGESQL_B64__";
 
 	public MySQLTableSyntax(String tableName) {
 		this(tableName, null);
@@ -404,7 +407,38 @@ public class MySQLTableSyntax {
         if (value instanceof Boolean) {
             return (Boolean) value ? "1" : "0";
         }
-        return value.toString();
+        return encodeValue(value.toString());
+    }
+
+    /**
+     * Makes a raw value safe for the {@code "col:value;"} DSL. A {@code ';'} inside a value
+     * would otherwise split the entry — producing either a fail-fast
+     * {@link IllegalArgumentException} or, worse, an extra unquoted column name injected into
+     * the generated SQL. Such values are wrapped Base64 behind a sentinel and unwrapped again
+     * in {@link #decodeValue(String)} right before the parameter is bound, so what reaches the
+     * database is still the original plain text.
+     * <p>
+     * Values without a {@code ';'} — the overwhelming majority — are returned unchanged, so
+     * this is a no-op for existing callers.
+     */
+    public static String encodeValue(String value) {
+        if (value == null || value.indexOf(';') < 0) {
+            return value;
+        }
+        return B64_SENTINEL + Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Reverses {@link #encodeValue(String)}; returns anything else unchanged. */
+    public static String decodeValue(String value) {
+        if (value == null || !value.startsWith(B64_SENTINEL)) {
+            return value;
+        }
+        try {
+            return new String(Base64.getDecoder().decode(value.substring(B64_SENTINEL.length())),
+                    StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ex) {
+            return value;
+        }
     }
 
     /**
@@ -418,6 +452,11 @@ public class MySQLTableSyntax {
      * corrupted any value merely <em>containing</em> "true"/"false" (e.g. "construe").
      */
     private static Object normalizeValue(String value) {
+        if (value != null && value.startsWith(B64_SENTINEL)) {
+            // Only values that contain a ';' are ever encoded, so the decoded text can never
+            // collide with the null/boolean sentinels below.
+            return decodeValue(value);
+        }
         if (NULL_SENTINEL.equals(value)) {
             return null;
         }
@@ -441,7 +480,7 @@ public class MySQLTableSyntax {
 			if (key.matches("[^>]+>[^>]+")) {
 				String subkey = key.split(">")[0];
 				JSONObject json = jsons.getOrDefault(subkey, new JSONObject());
-				json.put(key.split(">", 2)[1], value);
+				json.put(key.split(">", 2)[1], decodeValue(value));
 				jsons.put(subkey, json);
 				return false;
 			}
@@ -490,7 +529,7 @@ public class MySQLTableSyntax {
 			String subkey = key.split(">")[0];
 
 			JSONObject json = jsons.containsKey(subkey) ? jsons.get(subkey) : new JSONObject();
-			json.put(key.split(">", 2)[1], value);
+			json.put(key.split(">", 2)[1], decodeValue(value));
 
 			jsons.put(subkey, json);
 
@@ -544,11 +583,13 @@ public class MySQLTableSyntax {
 								if (entry.getKey().equals(exField))
 									continue outer;
 
+						String entryValue = encodeValue(String.valueOf(entry.getValue()));
+
 						if (first) {
-							list += entry.getKey() + ":" + entry.getValue();
+							list += entry.getKey() + ":" + entryValue;
 							first = false;
 						} else
-							list += ";" + entry.getKey() + ":" + entry.getValue();
+							list += ";" + entry.getKey() + ":" + entryValue;
 
 					}
 
@@ -562,11 +603,11 @@ public class MySQLTableSyntax {
 							: ";" + fieldName + ":" + ((Enum<?>) field.get(clazz)).name();
 				else if (Serializable.class.isAssignableFrom(field.getType())
 						&& ColumnType.getType(field.getType()) == ColumnType.NONE)
-					list += first ? fieldName + ":" + Serializer.serialize(field.get(clazz))
-							: ";" + fieldName + ":" + Serializer.serialize(field.get(clazz));
+					list += first ? fieldName + ":" + encodeValue(Serializer.serialize(field.get(clazz)))
+							: ";" + fieldName + ":" + encodeValue(Serializer.serialize(field.get(clazz)));
 				else
-					list += first ? fieldName + ":" + field.get(clazz).toString()
-							: ";" + fieldName + ":" + field.get(clazz).toString();
+					list += first ? fieldName + ":" + encodeValue(field.get(clazz).toString())
+							: ";" + fieldName + ":" + encodeValue(field.get(clazz).toString());
 
 			} catch (IllegalArgumentException e) {
 			} catch (IllegalAccessException e) {
