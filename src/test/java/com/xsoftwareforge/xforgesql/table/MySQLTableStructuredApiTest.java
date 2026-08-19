@@ -79,6 +79,12 @@ class MySQLTableStructuredApiTest {
         assertArrayEquals(new Object[] { "x" }, q.getValues());
     }
 
+    @Test
+    void tableAndDatabaseTargetEscapesEmbeddedBacktick() {
+        InsertQuery q = new MySQLTable("we`ird", "d`b").insertValues(ordered("col", "x"));
+        assertEquals("INSERT INTO `d``b`.`we``ird` (`col`) VALUES (?)", q.getQuery());
+    }
+
     // --- relative assignments ---
 
     @Test

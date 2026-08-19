@@ -133,7 +133,8 @@ public class MySQLTable {
     }
 
     public String getTarget() {
-        return (database != null ? "`" + database + "`." : "") + "`" + tableName + "`";
+        return (database != null ? MySQLTableSyntax.quoteIdentifier(database) + "." : "")
+                + MySQLTableSyntax.quoteIdentifier(tableName);
     }
 
     public String getDatabase() {
