@@ -492,9 +492,12 @@ public class MySQLTableSyntax {
 
 		}).map(entry -> entry.split(":", 2)[1]).collect(Collectors.joining(";")));
 
+		// Re-encode the reserialized JSON: toJSONString() reintroduces any ';' from the
+		// original value, which would otherwise be shredded by the split below.
+		// normalizeValue decodes it again right before binding.
 		if (!jsons.isEmpty())
-			builder.append(
-					" " + jsons.values().stream().map(json -> json.toJSONString()).collect(Collectors.joining(";")));
+			builder.append((builder.length() > 0 ? ";" : "") + jsons.values().stream()
+					.map(json -> encodeValue(json.toJSONString())).collect(Collectors.joining(";")));
 
 		String[] rawValues = builder.toString().split(";");
 		Object[] values = new Object[rawValues.length];
@@ -536,7 +539,7 @@ public class MySQLTableSyntax {
 		});
 
 		if (!jsons.isEmpty())
-			builder.append(" "
+			builder.append((builder.length() > 0 ? connector : " ")
 					+ jsons.keySet().stream().map(field -> "" + field + "=?").collect(Collectors.joining(connector)));
 
 		// NOTE: this builds the SQL fragment "col=?" / "col=NEW.x"; all real values are

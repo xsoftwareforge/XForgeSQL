@@ -54,4 +54,19 @@ class MySQLTableSyntaxValueTest {
         String raw = "content:" + MySQLTableSyntax.encodeValue("hi;evil) VALUES (1) -- :x") + ";id:7";
         assertEquals("content, id", MySQLTableSyntax.getEscapedKeys(raw, ", "));
     }
+
+    @Test
+    void jsonSubKeyValueWithSemicolonBindsAsOneParameter() {
+        // toJSONString() reintroduces the ';' — it must not be shredded by the value split
+        String raw = "meta>k:" + MySQLTableSyntax.encodeValue("a;b");
+        assertArrayEquals(new Object[] { "{\"k\":\"a;b\"}" }, MySQLTableSyntax.getEscapedValues(raw));
+        assertEquals(" meta=?", MySQLTableSyntax.getEscapedKeyValueList(raw, ", "));
+    }
+
+    @Test
+    void mixedRegularAndJsonEntriesKeepPlaceholdersAndValuesAligned() {
+        String raw = "a:1;meta>k:v";
+        assertArrayEquals(new Object[] { "1", "{\"k\":\"v\"}" }, MySQLTableSyntax.getEscapedValues(raw));
+        assertEquals("a=?, meta=?", MySQLTableSyntax.getEscapedKeyValueList(raw, ", "));
+    }
 }
