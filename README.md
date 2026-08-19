@@ -74,6 +74,10 @@ if (changed == null) {
 }
 ```
 
+A non-null count is exact — it comes from exactly one execution of the statement.
+Automatic in-place retries only happen when the statement never reached the server
+(connection acquisition failed); writes replayed from the pending queue report `null`.
+
 Operators: `Assignment.increment` / `decrement`; `Condition.atLeast`, `atMost`,
 `greaterThan`, `lessThan`, `notEqual`. Column names are always backtick-quoted
 and every operand is a bound parameter. An `Assignment` in a `where` map (or a

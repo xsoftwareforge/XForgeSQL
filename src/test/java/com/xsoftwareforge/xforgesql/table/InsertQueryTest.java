@@ -107,6 +107,30 @@ class InsertQueryTest {
     }
 
     @Test
+    void retriesInPlaceOnlyBeforeTheStatementWasDispatched() {
+        SQLException transientFailure = new SQLTransientConnectionException("Connection is not available");
+        // Pre-dispatch (connection acquisition failed): safe to retry.
+        assertTrue(InsertQuery.shouldRetryInPlace(transientFailure, false));
+        // Post-dispatch: the server may have committed — never retry in place.
+        assertFalse(InsertQuery.shouldRetryInPlace(transientFailure, true));
+        assertFalse(InsertQuery.shouldRetryInPlace(new SQLException("syntax error", "42000", 1064), false));
+    }
+
+    @Test
+    void syncOperationMarksTheStatementAsDispatched() throws SQLException {
+        InsertQuery query = new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7);
+        assertFalse(query.statementDispatched);
+        query.syncOperation(fakeConnection(1, null));
+        assertTrue(query.statementDispatched);
+
+        // Also set when executeUpdate itself fails — that failure is post-dispatch.
+        InsertQuery failing = new InsertQuery("UPDATE wallets SET points=? WHERE id=?", 5, 7);
+        SQLException failure = new SQLTransientConnectionException("Connection is not available");
+        assertThrows(SQLException.class, () -> failing.syncOperation(fakeConnection(0, failure)));
+        assertTrue(failing.statementDispatched);
+    }
+
+    @Test
     void detectsTransientConnectionFailures() {
         assertTrue(InsertQuery.isTransientConnectionFailure(
                 new SQLTransientConnectionException("Connection is not available")));

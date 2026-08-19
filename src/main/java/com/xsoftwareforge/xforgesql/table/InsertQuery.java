@@ -35,6 +35,9 @@ public class InsertQuery {
     private Boolean success;
     private volatile Integer affectedRows;
     private volatile boolean async = false;
+    // true once the statement was handed to the driver; a failure after this point is
+    // ambiguous (the server may have committed) and must not be retried in place.
+    volatile boolean statementDispatched;
     private final StackTraceElement origin;
     private final String pluginHint;
 
@@ -177,12 +180,13 @@ public class InsertQuery {
         SQLException lastException = null;
         final int attempts = transaction ? 1 : MAX_WRITE_ATTEMPTS;
         for (int attempt = 1; attempt <= attempts; attempt++) {
+            statementDispatched = false;
             try {
                 execute(transaction);
                 return;
             } catch (SQLException e) {
                 lastException = e;
-                if (!isTransientConnectionFailure(e) || attempt >= attempts) {
+                if (!shouldRetryInPlace(e, statementDispatched) || attempt >= attempts) {
                     throw e;
                 }
                 sleepBeforeRetry(attempt);
@@ -203,6 +207,7 @@ public class InsertQuery {
     void syncOperation(Connection conn) throws SQLException {
         Connection usedConn = conn != null ? conn : ConnectionManager.getMainConnection().getConnection();
         try {
+            statementDispatched = true;
             this.affectedRows = executeStatement(usedConn, query, values);
             this.success = true;
             if (onSuccess != null) {
@@ -284,6 +289,16 @@ public class InsertQuery {
 
     boolean shouldQueueAfterFailure(SQLException exception) {
         return isTransientConnectionFailure(exception) && isReplayableWriteQuery(query);
+    }
+
+    /**
+     * An in-place retry is only safe while the statement never reached the server —
+     * i.e. connection acquisition failed. Once dispatched, a transient failure is
+     * ambiguous (MySQL may have committed and only the ACK was lost); retrying then
+     * could apply a non-idempotent write twice.
+     */
+    static boolean shouldRetryInPlace(SQLException exception, boolean statementDispatched) {
+        return !statementDispatched && isTransientConnectionFailure(exception);
     }
 
     static boolean isTransientConnectionFailure(SQLException exception) {
@@ -396,6 +411,11 @@ public class InsertQuery {
      *
      * <p>A guard such as {@code WHERE balance >= ?} reports {@code 0} when it rejected
      * the write. {@code null} must never be read as a rejection — the outcome is open.
+     *
+     * <p>A non-null count is exact: it comes from exactly one dispatch of the statement.
+     * Automatic in-place retries only happen when the statement never reached the server
+     * (connection acquisition failed); writes replayed from the pending queue report
+     * {@code null}.
      */
     public Integer getAffectedRows() {
         return async ? null : affectedRows;
